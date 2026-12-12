@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小鹿班淡水散步小鎮</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<style>
+  /* 版面概念：一整個畫面就是一座浮在水上的小鎮模型，介面像貼在模型上的標籤 */
+  :root {
+    --water: #bfe6ee;  /* 背景與水的淡藍色 */
+  }
+  /* 整頁鋪滿、不捲動 */
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--water); color-scheme: light; }
+  /* 3D 畫布與介面畫布都固定鋪滿 */
+  canvas { position: fixed; inset: 0; display: block; }
+  /* p5.js 介面畫布在最上層，接收點擊與觸控 */
+  #hud canvas { z-index: 2; touch-action: none; }
+
+  /* ===== 測驗介面 ===== */
+  .ui { position: fixed; z-index: 5; font-family: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; color: #26262c; }
+  #top { left: 16px; top: 16px; background: rgba(255,255,255,.94); border-radius: 16px; padding: 12px 16px; box-shadow: 0 6px 18px rgba(38,38,44,.12); }
+  #top h1 { font-size: 19px; font-weight: 900; margin: 0 0 2px; }
+  #top small { color: #6b6b75; font-size: 13px; }
+  #dots { display: flex; gap: 6px; margin-top: 8px; }
+  #dots span { width: 24px; height: 24px; border-radius: 50%; background: #e4e0d8; color: #9a958b; font: 700 12px/24px sans-serif; text-align: center; }
+  #dots span.ok { background: #5fae6e; color: #fff; }
+  #dots span.bad { background: #d9483b; color: #fff; }
+  #helpBtn { right: 16px; top: 16px; border: 0; border-radius: 999px; background: #f2c230; color: #26262c; font-weight: 900; font-size: 15px; padding: 10px 18px; cursor: pointer; box-shadow: 0 4px 0 #c99b17, 0 8px 18px rgba(38,38,44,.15); }
+  #helpBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 #c99b17; }
+  #near { left: 50%; bottom: 16px; transform: translateX(-50%); width: min(520px, calc(100vw - 32px)); background: #fff; border-radius: 18px; padding: 14px 18px; box-shadow: 0 10px 30px rgba(38,38,44,.18); display: none; border-top: 6px solid #f2c230; }
+  #near .who { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  #near .av, .hcard .av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 900; flex: none; }
+  #near b { font-size: 17px; } #near em, .hcard em { font-style: normal; font-size: 12px; color: #fff; background: #26262c; border-radius: 999px; padding: 2px 9px; }
+  #near ul, .hcard ul { margin: 4px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.65; color: #44444c; }
+  #tipline { left: 50%; bottom: 14px; transform: translateX(-50%); font-size: 13px; color: rgba(38,38,44,.7); white-space: nowrap; pointer-events: none; }
+  .mask { position: fixed; inset: 0; z-index: 9; background: rgba(38,38,44,.45); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .mask.on { display: flex; }
+  .card { background: #fff; border-radius: 22px; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 22px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .card .tag { display: inline-block; background: #e8743b; color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 700; }
+  .card h2 { font-size: 20px; line-height: 1.5; margin: 10px 0 14px; }
+  .opt { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; border: 2px solid #ebe6dc; background: #faf8f4; border-radius: 14px; padding: 11px 14px; margin-bottom: 9px; font: 500 15px/1.5 inherit; font-family: inherit; color: #26262c; cursor: pointer; }
+  .opt:hover { border-color: #e8743b; }
+  .opt i { font-style: normal; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #26262c; color: #fff; font-size: 13px; display: grid; place-items: center; margin-top: 1px; }
+  .opt.ok { border-color: #5fae6e; background: #eef8f0; } .opt.ok i { background: #5fae6e; }
+  .opt.bad { border-color: #d9483b; background: #fdf0ee; } .opt.bad i { background: #d9483b; }
+  .opt:disabled { cursor: default; }
+  .fb { border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.65; margin-top: 6px; display: none; }
+  .fb.ok { display: block; background: #eef8f0; } .fb.bad { display: block; background: #fff6e0; }
+  .btn { margin-top: 14px; border: 0; border-radius: 12px; background: #26262c; color: #fff; font: 700 15px inherit; font-family: inherit; padding: 11px 20px; cursor: pointer; }
+  .btn.alt { background: #f1eee8; color: #26262c; margin-left: 8px; }
+  .hcard { display: flex; gap: 12px; border: 2px solid #f1eee8; border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
+  .hcard .go { margin-left: auto; align-self: center; flex: none; border: 0; border-radius: 10px; background: #f2c230; font: 700 13px inherit; font-family: inherit; padding: 8px 12px; cursor: pointer; }
+  .hcard b { font-size: 16px; } .hcard small { color: #7b7b86; display: block; font-size: 12px; }
+  .row { display: flex; justify-content: space-between; border-bottom: 1px solid #f1eee8; padding: 8px 0; font-size: 14px; }
+  .big { font-size: 44px; font-weight: 900; color: #e8743b; margin: 4px 0; }
+  .keys { font-size: 13px; color: #6b6b75; line-height: 1.9; background: #f7f5f0; border-radius: 12px; padding: 10px 14px; margin-top: 10px; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin-bottom: 4px; }
+  .form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: #6b6b75; }
+  .form input, .form select { font: 500 15px inherit; font-family: inherit; padding: 8px 10px; border: 2px solid #ebe6dc; border-radius: 10px; background: #faf8f4; color: #26262c; }
+  .form input[type=color] { padding: 2px; height: 40px; }
+  #camBtns { right: 16px; bottom: 16px; display: flex; gap: 6px; }
+  #camBtns button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: rgba(255,255,255,.94); font-size: 18px; cursor: pointer; box-shadow: 0 4px 12px rgba(38,38,44,.18); }
+  #camBtns button:active { transform: translateY(2px); }
+  @media (max-width: 600px) { .form { grid-template-columns: 1fr; } #camBtns { bottom: 70px; } #tipline { display: none; } #top h1 { font-size: 16px; } }
+
+#voiceBtn { right: 16px; top: 68px; border: 0; border-radius: 999px; background: #fff; color: #26262c; font-weight: 700; font-size: 14px; padding: 8px 16px; cursor: pointer; box-shadow: 0 4px 12px rgba(38,38,44,.18); }
+.card h2 { font-size: 24px; }
+.say { border: 0; border-radius: 999px; background: #e8f3ff; color: #1d5fa8; font: 700 15px inherit; font-family: inherit; padding: 8px 16px; cursor: pointer; margin: 0 0 12px; }
+.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; border: 3px solid #ebe6dc; background: #faf8f4; border-radius: 20px; padding: 16px 8px 12px; font-family: inherit; color: #26262c; cursor: pointer; }
+.pick b { font-size: 60px; line-height: 1.1; }
+.pick span { font-size: 17px; font-weight: 700; line-height: 1.3; text-align: center; }
+.pick i { position: absolute; left: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; background: #26262c; color: #fff; font-style: normal; font-size: 13px; display: grid; place-items: center; }
+.pick:hover { border-color: #e8743b; }
+.pick.ok { border-color: #5fae6e; background: #eef8f0; }
+.pick.try { border-color: #f2c230; background: #fff8e0; opacity: .6; }
+.pick:disabled { cursor: default; }
+.route { font-size: 30px; margin: 4px 0; }
+@media (max-width: 600px) { .picks { grid-template-columns: 1fr; } .pick { flex-direction: row; justify-content: flex-start; padding: 10px 14px 10px 40px; } .pick b { font-size: 44px; } #voiceBtn { top: 60px; } }
+
+#mp{position:fixed;right:16px;top:112px;width:190px;background:rgba(255,255,255,.88);border-radius:12px;padding:8px 10px;font-size:13px;line-height:1.5;z-index:5}
+#mp small{color:#666}#mpLog{max-height:80px;overflow:auto;border-top:1px dashed #ccc;margin-top:4px;font-size:12px}
+.mpRow{display:flex;gap:4px;margin-top:4px}.mpRow input{flex:1;min-width:0;font:inherit;padding:2px 4px}.mpRow button{font:inherit;padding:2px 6px}
+@media(max-width:640px){#mp{width:150px;top:auto;bottom:90px;font-size:12px}}
+
+</style>
+
+<!-- p5.js：介面、鍵盤、滑鼠 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<!-- 告訴瀏覽器 three 模組的位置 -->
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+
+
+<div id="hud"></div>
+<div class="ui" id="top"><h1>小鹿班淡水散步</h1><small id="stat">星星 0 / 11</small><div id="dots"></div></div>
+<button class="ui" id="helpBtn">💡 HELP 路線</button>
+<button class="ui" id="voiceBtn">🔊 聲音：開</button>
+<div class="ui" id="camBtns">
+  <button data-act="rotL" title="向左轉（Q）">⟲</button><button data-act="rotR" title="向右轉（E）">⟳</button>
+  <button data-act="pitchUp" title="視角抬高">⤒</button><button data-act="pitchDn" title="視角壓低（最低 15°）">⤓</button>
+  <button data-act="zoomIn" title="拉近">＋</button><button data-act="zoomOut" title="拉遠">－</button><button data-act="reset" title="回到預設（R）">⌂</button>
+</div>
+<div class="ui" id="mp"><b>👥 一起散步</b> <small id="mpStatus">尚未連線</small>
+  <div id="mpBoard"></div><div id="mpLog"></div>
+  <div class="mpRow"><input id="mpInput" maxlength="30" placeholder="說句話…"><button id="mpSend">送出</button></div></div>
+<div class="ui" id="near"></div>
+<div class="ui" id="tipline">👇 跟著手指走到下一站　走進橘色圓圈就有小任務　紅色圓點的「北」永遠指向北方</div>
+<div class="mask ui" id="mQuiz"><div class="card" id="quizCard"></div></div>
+<div class="mask ui" id="mHelp"><div class="card" id="helpCard"></div></div>
+<div class="mask ui on" id="mIntro"><div class="card">
+  <span class="tag">小鹿班「一起去散步」・淡水真實地圖</span>
+  <h2>先做出你的公仔，再帶孩子去散步！<br>從文化國小出發，一路走到八里十三行。</h2>
+  <div class="form">
+    <label>名字<input id="avName" maxlength="8" value="小鹿老師"></label>
+    <label>寵物<select id="avPet"><option value="dog">小狗</option><option value="rabbit">兔子</option><option value="none">不帶寵物</option></select></label>
+    <label>造型<select id="avStyle"><option value="backpacker">背包客</option><option value="explorer">自然探索</option><option value="helmet">安全帽</option></select></label>
+    <label>髮型<select id="avHair"><option value="short">短髮</option><option value="ponytail">馬尾</option><option value="curly">捲髮</option><option value="spiky">翹髮</option></select></label>
+    <label>髮色<select id="avHairColor"><option value="#4a3224">深棕色</option><option value="#1f1a17">黑色</option><option value="#9a6b3f">淺棕色</option><option value="#e3b94f">金色</option><option value="#f29bb5">粉紅色</option><option value="#5b8def">藍色</option></select></label>
+    <label>衣服顏色<input id="avShirt" type="color" value="#5fae6e"></label>
+    <label>朗讀聲音<span style="display:flex;gap:6px"><select id="voiceSel" style="flex:1"></select><button type="button" class="ui" id="voiceTest" style="position:static;border:0;border-radius:10px;background:#e8f3ff;color:#1d5fa8;font-weight:700;padding:6px 10px;cursor:pointer">試聽</button></span></label>
+  </div>
+  <div style="font-size:15px;line-height:1.8;margin-top:10px">
+  🗺️ 路線：🏫 文化國小（山丘上）→ 🚦 真理街看紅綠燈 → 🌳 小公園走紅線 → ⛰️ 小巷斜坡 → 🌉 綠色天橋 → 🪜 馬偕街階梯・郵局 → 🚸 中正路斑馬線 → 🏮 淡水老街 → 🚇 淡水捷運站 → ⚓ 漁人碼頭（情人橋・福容）→ 🌁 淡江大橋 → 🏺 十三行<br>
+  🟠 <b>走進橘色圓圈</b>會出現小任務，用<b>圖片</b>選答案，也會<b>唸出聲音</b>（右上角可關閉）<br>
+  ⭐ 答對就得到一顆星星，答錯可以再試一次</div>
+  <div class="keys">方向鍵 / WASD 移動　點地面走過去　左鍵拖曳旋轉（俯角最低 15°）<br>滾輪或 + − 縮放　Q / E 轉場景　R 重設角度　地圖預設上北下南</div>
+  <button class="btn" id="startBtn">開始散步 ▶</button></div></div>
+<div class="mask ui" id="mEnd"><div class="card" id="endCard"></div></div>
+
+<script type="module" src="sketch.js"></script>
+
+</body>
+</html>
