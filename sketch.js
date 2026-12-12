@@ -299,7 +299,7 @@ const Net = {
     try {
       const MP = window.MP;
       if (!MP) throw new Error('MP 不存在');
-      MP.connect({ url: SERVER_URL, serverUrl: SERVER_URL, name: AV.name, look: lookOf(), room: ROOM });     // 名字與公仔外觀會傳給其他人
+      MP.connect(SERVER_URL, { name: AV.name, look: lookOf(), room: ROOM });     // 名字與公仔外觀會傳給其他人
       MP.on('welcome', (d) => { Net.myId = (d && (d.id || d.me)) || MP.id || Net.myId; Net.on = true; Net.setStatus('已連線'); });
       MP.on('players', (list) => Net.onPlayers(list));
       MP.on('rank', (r) => Net.onRank(r));
